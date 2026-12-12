@@ -66,6 +66,10 @@ namespace Siesta
                     case "deep": LodController.Mode = LodController.Control.ForceDeep; Log("mode = ForceDeep (host-gated per NPC)"); break;
                     case "restore": LodController.RestoreAll("console restore"); LodController.Mode = LodController.Control.ForceFull; Log("restored all -> ForceFull"); break;
                     case "status": Status(); break;
+                    case "oldwake": LodLevers.WakeRespectsGame = !BoolArg(p, 2, LodLevers.WakeRespectsGame); Log("wake respects the game = " + LodLevers.WakeRespectsGame); break;
+                    case "goons": Goons(); break;
+                    case "ambush": Ambush(p); break;
+                    case "goonattack": GoonAttack(); break;
                     case "why": Log("deep-cull reasons: " + LodRegistry.ReasonTally()); break;
                     case "bounds": BoundsUpdaters(); break;
                     case "bex": Exemptions.ExemptOnAnyBehaviour = BoolArg(p, 2, !Exemptions.ExemptOnAnyBehaviour); Log("ExemptOnAnyBehaviour = " + Exemptions.ExemptOnAnyBehaviour); break;
@@ -400,6 +404,65 @@ namespace Siesta
             float fps = Time.unscaledDeltaTime > 0f ? 1f / Time.unscaledDeltaTime : 0f;
             Log($"mode={LodController.Mode} fps={fps:F1} tracked={f + c + d} full={f} cosmetic={c} deep={d} " +
                 $"mp={Net.IsMultiplayer()} host={Net.IsAuthoritative()} cos@{Preferences.CosmeticDistance:F0} deep@{Preferences.DeepDistance:F0}");
+        }
+
+        /// <summary>One line per cartel goon: spawn and visibility state, schedule, active behaviour, LOD state.</summary>
+        private static void Goons()
+        {
+            var reg = NPCManager.NPCRegistry;
+            if (reg == null) { Log("goons: no NPC registry"); return; }
+            Vector3 me = Player.Local != null ? Player.Local.transform.position : Vector3.zero;
+            int count = 0;
+            for (int i = 0; i < reg.Count; i++)
+            {
+                NPC npc = reg[i];
+                var goon = npc?.TryCast<Il2CppScheduleOne.Cartel.CartelGoon>();
+                if (goon == null) continue;
+                count++;
+                string tier = "untracked";
+                if (LodRegistry.TryGet(npc.GetInstanceID(), out NpcModState st))
+                    tier = $"{st.Tier} hidden={st.Hidden} deep={st.DeepApplied} schedOff={st.WeDisabledSchedule} awareOff={st.WeDisabledAwareness} exempt={st.ExemptReason ?? "-"}";
+                var sm = npc.GetComponentInChildren<NPCScheduleManager>(true);
+                string beh = npc.Behaviour?.activeBehaviour?.Name ?? "none";
+                string action = sm?.ActiveAction != null ? sm.ActiveAction.GetIl2CppType().Name : "none";
+                Log($"goons: #{npc.GetInstanceID()} spawned={goon.IsGoonSpawned} visible={npc.isVisible} inBuilding={npc.isInBuilding} " +
+                    $"dist={Vector3.Distance(me, npc.transform.position):F0} schedule={(sm != null && sm.ScheduleEnabled)} action={action} behaviour={beh} | {tier}");
+            }
+            Log($"goons: {count} total");
+        }
+
+        /// <summary>Spawns cartel goons behind the local player the way an ambush does and sets them on the player.</summary>
+        private static void Ambush(string[] p)
+        {
+            int n = p.Length > 2 && int.TryParse(p[2], out int a) ? a : 2;
+            float dist = p.Length > 3 && float.TryParse(p[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : 10f;
+            Player me = Player.Local;
+            var cartel = NetworkSingleton<Il2CppScheduleOne.Cartel.Cartel>.Instance;
+            if (me == null || cartel == null || cartel.GoonPool == null) { Log("ambush: no local player or goon pool"); return; }
+            Vector3 at = me.transform.position - me.transform.forward * dist;
+            if (NavMesh.SamplePosition(at, out NavMeshHit hit, 5f, -1)) at = hit.position;
+            var goons = cartel.GoonPool.SpawnMultipleGoons(at, n, true);
+            if (goons == null || goons.Count == 0) { Log("ambush: the pool spawned no goon"); return; }
+            bool attack = !(p.Length > 4 && p[4] == "0");
+            if (attack) goons[0].AttackEntity(new Il2CppScheduleOne.Combat.ICombatTargetable(me.Pointer), true);
+            Log($"ambush: {goons.Count} goon(s) at {at}" + (attack ? $" attack {me.PlayerName}" : " wait"));
+        }
+
+        /// <summary>Every spawned cartel goon attacks the local player.</summary>
+        private static void GoonAttack()
+        {
+            Player me = Player.Local;
+            var reg = NPCManager.NPCRegistry;
+            if (me == null || reg == null) { Log("goonattack: no local player or NPC registry"); return; }
+            int n = 0;
+            for (int i = 0; i < reg.Count; i++)
+            {
+                var goon = reg[i]?.TryCast<Il2CppScheduleOne.Cartel.CartelGoon>();
+                if (goon == null || !goon.IsGoonSpawned) continue;
+                goon.AttackEntity(new Il2CppScheduleOne.Combat.ICombatTargetable(me.Pointer), false);
+                n++;
+            }
+            Log($"goonattack: {n} goon(s) attack {me.PlayerName}");
         }
 
         private static bool BoolArg(string[] p, int idx, bool toggleDefault)

@@ -17,6 +17,8 @@ namespace Siesta.Lod
         internal static bool HasAny => _states.Count > 0;
         internal static int Count => _states.Count;
 
+        internal static bool TryGet(int id, out NpcModState st) => _states.TryGetValue(id, out st);
+
         internal static NpcModState GetOrAdd(int id, NPC npc)
         {
             if (!_states.TryGetValue(id, out NpcModState st))

@@ -414,12 +414,45 @@ namespace Siesta.Lod
             _players[_playerCount++] = v;
         }
 
+        // The on-screen guard must look through the player's own camera. Camera.main is the first enabled camera
+        // tagged MainCamera, and a mod that adds one (a minimap camera above the player, for example) turns the
+        // guard toward that view: NPCs the player looks at then stay hidden, enemies included.
+        internal static bool UseMainCameraTag;   // DEBUG console only: the lookup of 1.3.3 and earlier
+        private static bool _camFallbackLogged;
+
         private static void RefreshCamera()
         {
             if (_cam != null && Time.unscaledTime < _camRefreshAt) return;
-            try { _cam = Camera.main; } catch { _cam = null; }
             _camRefreshAt = Time.unscaledTime + 2f;
+            _cam = null;
+            if (!UseMainCameraTag)
+            {
+                try
+                {
+                    var pc = PlayerSingleton<PlayerCamera>.Instance;
+                    if (pc != null) _cam = pc.Camera;
+                }
+                catch (Exception e) { LodLog.Vanilla("PlayerCamera", 0, e); }
+            }
+            if (_cam != null) return;
+            try { _cam = Camera.main; }
+            catch (Exception e) { LodLog.Vanilla("Camera.main", 0, e); }
+            if (!_camFallbackLogged && !UseMainCameraTag)
+            {
+                _camFallbackLogged = true;
+                Core.Log?.Warning("LOD: the player camera is not there; the on-screen guard uses Camera.main ("
+                    + (_cam != null ? _cam.name : "none") + ") until it is.");
+            }
         }
+
+        /// <summary>The camera the on-screen guard looks through (DEBUG console).</summary>
+        internal static Camera GuardCamera
+        {
+            get { _camRefreshAt = 0f; RefreshCamera(); return _cam; }
+        }
+
+        /// <summary>Clears the cached camera so the next tick looks it up again (DEBUG console).</summary>
+        internal static void ForgetCamera() { _cam = null; _camRefreshAt = 0f; }
 
         // Generous forward-cone test: only used to AVOID culling something the player is looking at, so a
         // loose cone (and "unknown -> off-screen") errs toward keeping distant unseen NPCs cullable.

@@ -28,6 +28,11 @@ namespace Siesta.Lod
         {
             try
             {
+                // Hidden by the game, not by us: a pooled cartel goon or officer waiting for its spawn, or an NPC the
+                // game parks out of sight. It costs next to nothing, and pausing it records levers that the game's
+                // own spawn later invalidates (the goon comes out with a combat target and our wake would restart
+                // its schedule on top of it).
+                if (!npc.isVisible && !st.Hidden && LodLevers.WakeRespectsGame) return "hidden-by-game";
                 if (!npc.IsConscious) return "unconscious";
                 if (npc.IsInVehicle) return "in-vehicle";
                 if (npc.IsPanicked || npc.isUnsettled) return "panicked";

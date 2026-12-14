@@ -186,16 +186,23 @@ namespace Siesta.Lod
         /// EnableSchedule + EnforceState. The caller makes the NPC visible afterwards.</summary>
         private static void RestoreDeep(NPC npc, NpcModState st)
         {
-            // Restore the vision/awareness sweep first (cheap, no agent dependency).
+            // Restore the vision/awareness sweep first (cheap, no agent dependency). Vanilla keeps it off inside a
+            // building (EnterBuilding/ExitBuilding toggle it), so an NPC that went indoors meanwhile keeps it off.
             if (st.WeDisabledAwareness)
             {
-                try
-                {
-                    NPCAwareness aw = npc.Awareness;
-                    if (aw != null) aw.SetAwarenessActive(true);
-                }
-                catch { /* awareness gone -> nothing to restore */ }
                 st.WeDisabledAwareness = false;
+                bool indoors = false;
+                try { indoors = npc.isInBuilding; }
+                catch (Exception e) { LodLog.Vanilla("isInBuilding", st.Id, e); }
+                if (!indoors || !WakeRespectsGame)
+                {
+                    try
+                    {
+                        NPCAwareness aw = npc.Awareness;
+                        if (aw != null) aw.SetAwarenessActive(true);
+                    }
+                    catch (Exception e) { LodLog.Vanilla("SetAwarenessActive(true)", st.Id, e); }
+                }
             }
 
             NPCMovement mv = npc.Movement;
@@ -224,15 +231,54 @@ namespace Siesta.Lod
                 // and the next frame's pass re-ran the identical failing wake: one throw, and one MelonLoader
                 // IL2CPP stack trace to console and disk, per frame for as long as the NPC stayed in range.
                 st.WeDisabledSchedule = false;
-                try
+                string other = WakeRespectsGame ? OtherActiveBehaviour(npc, st) : null;
+                if (other != null)
                 {
-                    sm.EnableSchedule();
-                    sm.EnforceState(false);   // re-select + start the action that should be active now (agent is live)
+                    // The schedule is the lowest-priority behaviour: while combat, flee or another behaviour runs,
+                    // vanilla keeps it paused and switches it back on itself when that behaviour ends. Enabling it
+                    // now runs both at once. A cartel goon spawned for an ambush then walks its exit event into a
+                    // building - hidden there by the game - and keeps shooting from it.
+                    Core.Log?.Msg($"LOD: '{NpcName(npc, st)}' wakes while '{other}' runs - its schedule is left to the game.");
                 }
-                catch (Exception e) { LodLog.Vanilla("EnableSchedule", st.Id, e); }
+                else
+                {
+                    try
+                    {
+                        sm.EnableSchedule();
+                        sm.EnforceState(false);   // re-select + start the action that should be active now (agent is live)
+                    }
+                    catch (Exception e) { LodLog.Vanilla("EnableSchedule", st.Id, e); }
+                }
             }
 
             st.DeepApplied = false;
+        }
+
+        /// <summary>False only through the DEBUG console, to reproduce the wake of 1.3.3 and earlier.</summary>
+        internal static bool WakeRespectsGame = true;
+
+        /// <summary>The name of the behaviour that runs instead of the schedule, or null when the schedule itself (or
+        /// nothing) is the active behaviour.</summary>
+        private static string OtherActiveBehaviour(NPC npc, NpcModState st)
+        {
+            try
+            {
+                var beh = npc.Behaviour;
+                var active = beh?.activeBehaviour;
+                if (active == null || active.TryCast<Il2CppScheduleOne.NPCs.Behaviour.ScheduleBehaviour>() != null) return null;
+                return active.Name;
+            }
+            catch (Exception e)
+            {
+                LodLog.Vanilla("activeBehaviour", st.Id, e);
+                return null;
+            }
+        }
+
+        private static string NpcName(NPC npc, NpcModState st)
+        {
+            try { return npc.ID; }
+            catch (Exception e) { LodLog.Vanilla("ID", st.Id, e); return "#" + st.Id; }
         }
 
         // 0.4.7 removed NPCMovement.PauseMovement/ResumeMovement/IsPaused; speed is a priority stack now. A pause is

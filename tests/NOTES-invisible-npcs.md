@@ -1,37 +1,29 @@
-# Invisible goons and cops (tester report, co-op host, Siesta 1.3.3)
-
-Paused on 2026-12-12, resumes Monday. Branch `fix/wake-respects-behaviour`.
+# Invisible goons and cops (Siesta#43)
 
 ## Report
 
 - Hours of co-op as host, about 50 mods, Siesta 1.3.3, Drip 0.1.0, Chassis, MiniMapPlus 1.1.5.
 - Invisible cartel goons shot the player, cops were invisible at times.
 - Clips: Drip paint lands on invisible shapes. Some look like an NPC capsule, two look like a car body.
-- Log: 2980 x "already hidden ... left as it is" (expected, re-logged after each sleep), 519 x NRE in
-  `NPCScheduleManager.DisableSchedule` from Siesta (vanilla `SmokeCigarette.End` on an NPC without
-  `NetworkedEquipper`, noise only), no error near the clip times.
+- Log: no error near the clip times. The 519 NREs in `NPCScheduleManager.DisableSchedule` come from vanilla
+  `SmokeCigarette.End` on an NPC without `NetworkedEquipper` (noise).
+- Telemetry in the log alternates between normal culling and phases with nearly every NPC Full (full=167).
 
-## Measured in mptest2 (debug build of this branch)
+## Measured
 
-- Pooled goons have their schedule off. Siesta never pauses a schedule there.
-- Goons walking their exit event are exempt from deep (`building-transit`), goons in combat too.
-- An ambush with Siesta on (old wake) left attacking goons visible: no reproduction yet.
+- `tests/goon_wake_check.py`: pooled goons have their schedule off; goons walking their exit event are exempt
+  (`building-transit`), goons in combat too. Attacking goons stayed visible with the 1.3.3 wake.
+- `tests/camera_guard_check.py --old`: with a top-down camera tagged MainCamera ahead of the player camera,
+  `Camera.main` is that camera and the 1.3.3 guard counts the whole town as on screen: 0 NPCs culled. This
+  matches the full=167 phases in the tester log. It turns culling off; it does not hide anything.
+- `tests/camera_guard_check.py`: the guard now looks through the player camera, culling stays on (52 culled),
+  NPCs 45-85 m in view are drawn.
+- `tests/lod_hide_show_check.py` is broken by the environment, not by Siesta: NPC bodies now sit under
+  `NPCs/<region>/<name>` instead of `@Managers/@NPCs`, and the bridge returns at most 2000 objects.
 
-## Changes on the branch (built, not proved against the report)
+## Still open
 
-- `LodLevers.RestoreDeep`: the wake leaves the schedule to the game while another behaviour (combat, flee)
-  runs, and leaves awareness off indoors.
-- `Exemptions`: an NPC hidden by the game (not by Siesta) stays out of deep.
-- Debug commands: `siesta goons`, `siesta ambush [n] [dist] [0=no attack]`, `siesta goonattack`,
-  `siesta oldwake on|off`.
-- `tests/goon_wake_check.py`: needs a rework, goons from earlier runs stay spawned and the pool runs dry.
-
-## Next candidates
-
-1. On-screen guard uses `Camera.main`. The tester runs MiniMapPlus; the tester log shows cameras going from 1
-   to 5 at load. If a minimap camera is tagged MainCamera, NPCs 40-88 m in front of the player stay hidden.
-   Vanilla uses `PlayerSingleton<PlayerCamera>` for this. Reproduce with a second MainCamera, then switch.
-2. Show after the game hid the NPC itself (despawned goon, deactivated cop): `Show` makes it visible again.
-   Opposite symptom, but the same "restore only what is still ours" gap.
-3. Invisible car shapes in two clips: vehicle side (vanilla `LandVehicle.SetVisible`, Chassis interior),
-   not Siesta.
+- No reproduction of an NPC that stays invisible in front of the player.
+- Two clips look like an invisible car (vehicle side: vanilla `LandVehicle.SetVisible`, Chassis interior).
+- `Show` after the game hid the NPC itself (despawned goon, deactivated cop) makes it visible again: opposite
+  symptom, same gap.

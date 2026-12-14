@@ -70,6 +70,10 @@ namespace Siesta
                     case "goons": Goons(); break;
                     case "ambush": Ambush(p); break;
                     case "goonattack": GoonAttack(); break;
+                    case "oldcam": LodController.UseMainCameraTag = BoolArg(p, 2, !LodController.UseMainCameraTag); LodController.ForgetCamera(); Log("on-screen guard uses Camera.main = " + LodController.UseMainCameraTag); break;
+                    case "fakecam": FakeCam(BoolArg(p, 2, _fakeCam == null)); break;
+                    case "cam": CamInfo(); break;
+                    case "inview": InView(); break;
                     case "why": Log("deep-cull reasons: " + LodRegistry.ReasonTally()); break;
                     case "bounds": BoundsUpdaters(); break;
                     case "bex": Exemptions.ExemptOnAnyBehaviour = BoolArg(p, 2, !Exemptions.ExemptOnAnyBehaviour); Log("ExemptOnAnyBehaviour = " + Exemptions.ExemptOnAnyBehaviour); break;
@@ -463,6 +467,88 @@ namespace Siesta
                 n++;
             }
             Log($"goonattack: {n} goon(s) attack {me.PlayerName}");
+        }
+
+        // A camera tagged MainCamera high above the player, looking down, the way a minimap mod adds one.
+        private static GameObject _fakeCam;
+
+        private static void FakeCam(bool on)
+        {
+            if (!on)
+            {
+                if (_fakeCam != null) UnityEngine.Object.Destroy(_fakeCam);
+                _fakeCam = null;
+                LodController.ForgetCamera();
+                Log("fakecam: off");
+                return;
+            }
+            if (_fakeCam == null)
+            {
+                _fakeCam = new GameObject("Siesta_FakeMinimapCamera");
+                UnityEngine.Object.DontDestroyOnLoad(_fakeCam);
+                var cam = _fakeCam.AddComponent<Camera>();
+                cam.depth = -50f;
+                cam.orthographic = true;
+                cam.orthographicSize = 40f;
+                cam.targetTexture = new RenderTexture(64, 64, 16);
+                _fakeCam.tag = "MainCamera";
+                // Camera.main returns the first enabled tagged camera in the engine's list. A mod camera made before
+                // the player's own comes first; re-enabling the player's camera moves it behind ours the same way.
+                Camera player = PlayerSingleton<PlayerCamera>.Instance?.Camera;
+                if (player != null) { player.gameObject.SetActive(false); player.gameObject.SetActive(true); }
+            }
+            Player me = Player.Local;
+            if (me != null)
+            {
+                _fakeCam.transform.position = me.transform.position + Vector3.up * 150f;
+                _fakeCam.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            }
+            LodController.ForgetCamera();
+            Log($"fakecam: on, Camera.main is now '{(Camera.main != null ? Camera.main.name : "none")}'");
+        }
+
+        private static void CamInfo()
+        {
+            Camera main = Camera.main;
+            Camera guard = LodController.GuardCamera;
+            Camera player = null;
+            try { player = PlayerSingleton<PlayerCamera>.Instance?.Camera; }
+            catch (Exception e) { Log("cam: PlayerCamera threw " + e.Message); }
+            int tagged = 0;
+            foreach (Camera c in Camera.allCameras) if (c != null && c.CompareTag("MainCamera")) tagged++;
+            Log($"cam: main='{main?.name ?? "none"}' player='{player?.name ?? "none"}' guard='{guard?.name ?? "none"}' " +
+                $"enabledCameras={Camera.allCamerasCount} taggedMain={tagged}");
+        }
+
+        /// <summary>NPCs 45-85 m away inside a 25 degree cone of the player's own view, and how many of them Siesta
+        /// keeps hidden. Every one of them is on screen for the player, so the right count of hidden ones is 0.</summary>
+        private static void InView()
+        {
+            Camera player = null;
+            try { player = PlayerSingleton<PlayerCamera>.Instance?.Camera; }
+            catch (Exception e) { Log("inview: PlayerCamera threw " + e.Message); }
+            if (player == null) { Log("inview: no player camera"); return; }
+            var reg = NPCManager.NPCRegistry;
+            if (reg == null) { Log("inview: no NPC registry"); return; }
+            Vector3 eye = player.transform.position, fwd = player.transform.forward;
+            int seen = 0, hidden = 0;
+            var names = new System.Text.StringBuilder();
+            for (int i = 0; i < reg.Count; i++)
+            {
+                NPC npc = reg[i];
+                if (npc == null) continue;
+                Vector3 to = npc.transform.position - eye;
+                float d = to.magnitude;
+                if (d < 45f || d > 85f || Vector3.Angle(fwd, to) > 25f) continue;
+                if (!LodRegistry.TryGet(npc.GetInstanceID(), out NpcModState st)) continue;
+                seen++;
+                if (st.Hidden)
+                {
+                    hidden++;
+                    if (names.Length < 300) names.Append(npc.ID).Append('@').Append(d.ToString("F0")).Append(' ');
+                }
+            }
+            Log($"inview: {seen} NPC(s) 45-85 m in view, {hidden} hidden by Siesta {names}");
         }
 
         private static bool BoolArg(string[] p, int idx, bool toggleDefault)

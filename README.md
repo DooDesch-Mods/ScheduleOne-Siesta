@@ -18,7 +18,7 @@
 ![Status](https://img.shields.io/badge/status-working-brightgreen)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/siesta.svg)](https://polyfill.doomods.com/mod/siesta)
 
-[![MLVScan Siesta.dll](https://mlvscan.com/attestations/att_K_6tKezjHj3n7yTXTaFH64NY/badge.svg)](https://mlvscan.com/attestations/att_K_6tKezjHj3n7yTXTaFH64NY)
+[![MLVScan Siesta.dll](https://mlvscan.com/attestations/att_W_LZYAUYLa0HgG_meOHwty79/badge.svg)](https://mlvscan.com/attestations/att_W_LZYAUYLa0HgG_meOHwty79)
 
 ## Features
 

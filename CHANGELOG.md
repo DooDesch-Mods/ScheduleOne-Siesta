@@ -3,6 +3,14 @@
 All notable changes to Siesta are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.4] - 2026-12-14
+
+### Fixed
+
+- With a minimap mod installed, Siesta hid no NPCs at all and gave no FPS gain. It now checks what you see through
+  your own view.
+- An NPC woken while it fights or flees no longer starts its daily routine on top of that.
+
 ## [1.3.3] - 2026-11-23
 
 ### Fixed

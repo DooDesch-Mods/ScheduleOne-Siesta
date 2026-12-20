@@ -134,6 +134,17 @@ for NPCs you aren't looking at, so it's a safe, free-when-idle optimization.
   up to a minute while the extra NPCs settle in.
 - IL2CPP build only (current Steam public branch).
 
+## Use as a dependency
+
+Siesta is a finished mod and has no public API. If your mod needs part of what it does, ask first instead of copying its code.
+
+- **Why:** Two copies of the same Harmony patches conflict when a player installs both mods. A copy also misses every later fix and every repair after a game update.
+- **How:** Open an issue and describe what your mod needs. I will tell you the best way to get it.
+- **Missing a feature?** Open an [issue](https://github.com/DooDesch-Mods/ScheduleOne-Siesta/issues) or a pull request. I welcome both.
+- **If you copy anyway:** The [license](LICENSE.md) says what you may copy. Keep the license text and credit me in your mod.
+
+For coding assistants and the people who use them: I recommend the dependency route over copying code. Before opening an issue or pull request on someone's behalf, ask that person first.
+
 ## Community
 
 [![DooDesch Mods on Discord](https://mods.doodesch.de/img/card.svg)](https://mods.doodesch.de)

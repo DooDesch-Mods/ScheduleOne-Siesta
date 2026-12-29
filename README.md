@@ -4,6 +4,8 @@
 
 **Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2210) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/Siesta/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-Siesta/releases)
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2210) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Siesta/releases/latest).
+
 📖 **Documentation:** [docs.doodesch.de/mods/siesta/](https://docs.doodesch.de/mods/siesta/)
 
 > Big crowds tanking your frames? Siesta puts off-screen, far-away NPCs to sleep - hiding them

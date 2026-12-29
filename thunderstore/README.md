@@ -2,6 +2,8 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/siesta](https://support.doodesch.de/siesta).
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/2210) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Siesta/releases/latest).
+
 > **Distant NPCs take a siesta so your FPS doesn't.** Siesta puts off-screen, far-away NPCs to
 > sleep - hiding them and pausing their movement/schedule - then wakes them cleanly as you approach.
 > Works on every NPC in the world, including ones added by other mods.
